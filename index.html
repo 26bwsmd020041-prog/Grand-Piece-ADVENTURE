@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>East Blue Adventure</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#79c7e8;font-family:system-ui,sans-serif;color:#fff}
+canvas{display:block}
+#hud{position:fixed;left:12px;top:12px;font-size:14px;text-shadow:0 1px 3px #000;pointer-events:none}
+#bar{width:200px;height:14px;background:#0008;border:2px solid #fff;border-radius:8px;overflow:hidden}
+#hp{height:100%;width:100%;background:#e33}
+#quests{margin-top:8px;background:#0008;padding:8px 10px;border-radius:8px;line-height:1.5}
+#msg{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:#000c;padding:10px 16px;border-radius:10px;max-width:70%;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
+#prompt{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#fc0;color:#000;padding:6px 14px;border-radius:20px;font-weight:700;display:none;pointer-events:none}
+#flash{position:fixed;inset:0;background:#f00;opacity:0;pointer-events:none;transition:opacity .4s}
+#help{position:fixed;left:12px;bottom:10px;font-size:12px;text-shadow:0 1px 3px #000;pointer-events:none}
+#boss{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:300px;display:none;text-align:center;text-shadow:0 1px 3px #000}
+#bossbar{height:12px;background:#0008;border:2px solid #fff;border-radius:6px;overflow:hidden}#bosshp{height:100%;background:#a3e}
+#title{position:fixed;inset:0;background:#0a2f55aa;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+button{font-size:18px;padding:10px 22px;border:0;border-radius:10px;background:#f5c518;cursor:pointer;font-weight:700;width:320px}
+button:hover{background:#ffe066}
+</style></head><body>
+<div id="hud"><div id="bar"><div id="hp"></div></div><div id="quests"></div></div>
+<div id="boss"><div id="bn"></div><div id="bossbar"><div id="bosshp"></div></div></div>
+<div id="msg"></div><div id="prompt"></div><div id="flash"></div>
+<div id="help">WASD move · SPACE Gum-Gum Pistol · R Gum-Gum Rocket · E interact · drag mouse or ←/→ camera<br>On the boat: W/S sail, A/D steer</div>
+<div id="title"><h1>🏴‍☠️ East Blue Adventure</h1><p>Choose your crew size</p>
+<button onclick="start(1)">Solo — Luffy</button><button onclick="start(2)">2 — Luffy + Zoro</button>
+<button onclick="start(3)">3 — + Nami</button><button onclick="start(4)">4 — + Usopp</button>
+<p style="max-width:420px;font-size:13px">Crewmates are AI-controlled and fight beside you.</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const G=.1,V3=THREE.Vector3,$=i=>document.getElementById(i),D=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8fd3f4);scene.fog=new THREE.Fog(0x8fd3f4,60,320);
+const cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,600);
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);ren.setPixelRatio(Math.min(devicePixelRatio||1,2));document.body.appendChild(ren.domElement);
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
+scene.add(new THREE.HemisphereLight(0xffffff,0x446688,.85));const sun=new THREE.DirectionalLight(0xffffff,.7);sun.position.set(50,100,30);scene.add(sun);
+const mat=c=>new THREE.MeshLambertMaterial({color:c});
+function add(m,x,y,z,p){m.position.set(x,y,z);(p||scene).add(m);return m}
+const box=(w,h,d,c,x,y,z,p)=>add(new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c)),x,y,z,p);
+const cyl=(a,b,h,c,x,y,z,p,s=10)=>add(new THREE.Mesh(new THREE.CylinderGeometry(a,b,h,s),mat(c)),x,y,z,p);
+const sph=(r,c,x,y,z,p)=>add(new THREE.Mesh(new THREE.SphereGeometry(r,10,8),mat(c)),x,y,z,p);
+// ---------- state ----------
+const keys={},enemies=[],npcs=[],cats=[],fxs=[],boxes=[];
+let started=false,party=[],T=0,vel=0,boatH=0,camYaw=0,drag=0,orbit=0;
+const Q={gro:0,del:{},delN:0,cats:0,boat:0,hig:0,sk:0};
+const player={hp:100,inv:0,last:9,aboard:false,cd:{p:0,r:0},w:new V3(),mesh:null};
+// ---------- world ----------
+const sea=add(new THREE.Mesh(new THREE.PlaneGeometry(1600,1600),mat(0x1e90c8)),0,-.5,0);sea.rotation.x=-Math.PI/2;
+const isl=[{n:"East Blue Town",x:0,z:0,R:40,reach:75,home:1},{n:"Syrup Village",x:130,z:130,R:26,reach:46},{n:"Baratie",x:-140,z:150,R:22,reach:42}];
+isl.forEach(i=>{cyl(i.R+3,i.R+4,1,0xe6d396,i.x,-.45,i.z,0,32);cyl(i.R,i.R+.6,1.2,0x6cbf5a,i.x,-.5,i.z,0,32)});
+box(6,.4,24,0x8a5a2b,0,-.1,50);[40,48,56,62].forEach(z=>[-3,3].forEach(x=>cyl(.2,.2,1.5,0x5a3a1b,x,-.2,z)));
+function house(x,z,w,d,h,wc,rc){box(w,h,d,wc,x,G+h/2,z);const g=new THREE.ConeGeometry(Math.hypot(w,d)/2*1.1,h*.55,4);g.rotateY(Math.PI/4);add(new THREE.Mesh(g,mat(rc)),x,G+h+h*.275,z);box(1.2,2,.1,0x4a2c12,x,G+1,z+d/2+.05);boxes.push({x,z,hw:w/2+.2,hd:d/2+.2})}
+function tree(x,z,s=1){cyl(.35*s,.45*s,2.5*s,0x6b4423,x,G+1.25*s,z);add(new THREE.Mesh(new THREE.ConeGeometry(1.8*s,4*s,8),mat(0x2f8f3a)),x,G+4*s,z)}
+house(0,-18,10,8,6,0xe8d8b0,0xb03a2e);house(-18,-4,6,6,4,0xf3e2c7,0x2e6fb0);house(18,4,6,6,4,0xd9eaf5,0xb05a2e);
+house(16,-14,8,6,4.5,0xc8a074,0x4a3a2a);house(-10,12,6,3,3,0xa0522d,0xc0392b);
+cyl(2.6,2.6,.8,0x9aa5b1,0,G+.4,6);cyl(.4,.4,2,0x9aa5b1,0,G+1,6);boxes.push({x:0,z:6,hw:2.7,hd:2.7});
+// camp tents
+[[-14,-28],[-30,-18]].forEach(([x,z])=>add(new THREE.Mesh(new THREE.ConeGeometry(2.4,3,6),mat(0x8b6b3d)),x,G+1.5,z));
+let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+for(let k=0;k<26;k++){const a=rnd()*6.28,r=28+rnd()*9,x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.abs(x)<8&&z>28)continue;if(D({x,z},{x:-22,z:-22})<9)continue;tree(x,z,.8+rnd()*.6)}
+// Syrup Village
+house(122,124,6,5,4,0xf3e2c7,0x2e6fb0);house(138,124,6,5,4,0xf3e2c7,0xb05a2e);house(130,140,6,5,4,0xf3e2c7,0x2a9d8f);house(118,134,8,6,6,0xffffff,0x6a4c93);
+// Baratie
+house(-140,150,14,8,4,0x8b5a2b,0xc0392b);box(6,1.2,.2,0xf39c12,-140,G+5,154.2);
+// ---------- characters ----------
+function mkChar(o,s=1){const g=new THREE.Group();box(.55,.75,.32,o.shirt,0,1.1,0,g);box(.5,.7,.3,o.pants,0,.45,0,g);box(.18,.65,.2,o.shirt,-.4,1.1,0,g);box(.18,.65,.2,o.shirt,.4,1.1,0,g);
+sph(.28,0xf0c090,0,1.7,0,g);sph(.04,0,-.1,1.72,.26,g);sph(.04,0,.1,1.72,.26,g);sph(.3,o.hair||0x222222,0,1.8,-.04,g).scale.y=.7;
+if(o.hat){cyl(.55,.55,.06,0xf5d142,0,1.92,0,g);cyl(.3,.32,.22,0xf5d142,0,2.02,0,g);cyl(.33,.33,.07,0xd62828,0,1.97,0,g)}
+if(o.band)cyl(.31,.31,.08,o.band,0,1.88,0,g);if(o.nose)cyl(0,.07,.5,0xf0c090,0,1.68,.45,g,6).rotation.x=Math.PI/2;
+g.scale.setScalar(s);scene.add(g);return g}
+const rc=()=>Math.random();
+function mkNpc(x,z,name,o,fn,mark){const m=mkChar(o);m.position.set(x,G,z);const n={name,mesh:m,fn,mark:mark?sph(.22,0xffd400,0,2.7,0,m):null};npcs.push(n);return n}
+const unlock=()=>{if(!Q.boat&&Q.gro==2&&Q.cats>=3){Q.boat=1;return" ⚓ The Going Merry at the pier is ready to sail!"}return""};
+const deliver=k=>{Q.del[k]=1;Q.delN=Object.keys(Q.del).length;if(Q.delN>=2)Q.gro=2};
+const say=(n,...l)=>()=>n+": "+l[Math.floor(rc()*l.length)];
+const grocer=mkNpc(-10,15.5,"Grocer",{shirt:0xeeeeee,pants:0x555555,hair:0x555555},()=>{if(!Q.gro){Q.gro=1;return"Grocer: Luffy! Carry these groceries to the Baker and the Fisherman — I'll toss in some meat!"}
+if(Q.gro==1)return"Grocer: Still waiting on "+[!Q.del.baker&&"the Baker",!Q.del.fish&&"the Fisherman"].filter(Boolean).join(" & ")+".";return"Grocer: Thanks, future Pirate King! Meat's on the house."},1);
+const baker=mkNpc(-18,1.8,"Baker",{shirt:0xffffff,pants:0x8a6a3a,hair:0x6b4423},()=>{if(Q.gro==1&&!Q.del.baker){deliver("baker");return"Baker: Fresh groceries — bless you!"+unlock()}return Q.del.baker?"Baker: The bread is baking nicely.":"Baker: I'm expecting a delivery from the Grocer..."},1);
+const fisher=mkNpc(18,9,"Fisherman",{shirt:0x3a7ca5,pants:0x2b2b2b,hair:0xaaaaaa},()=>{if(Q.gro==1&&!Q.del.fish){deliver("fish");return"Fisherman: Just what I needed. Thanks, kid!"+unlock()}return Q.del.fish?"Fisherman: Fish are biting today.":"Fisherman: The Grocer promised me supplies..."},1);
+mkNpc(0,-12,"Mayor",{shirt:0x4a235a,pants:0x222222,hair:0xdddddd},()=>Q.boat?"Mayor: The sea is yours, Luffy. Beware the Lord of the Coast!":"Mayor: Help my townsfolk first — deliver groceries and rescue the 3 stray cats. Then the Going Merry is yours!");
+mkNpc(0,34,"Dockhand",{shirt:0x2a9d8f,pants:0x333333,hair:0x222222},()=>Q.boat?"Dockhand: She's ready! Walk to the end of the pier and press E by the boat.":"Dockhand: The Going Merry stays locked until the town's troubles are solved.");
+mkNpc(8,14,"Villager",{shirt:0xd4a5a5,pants:0x444444,hair:0x333333},say("Villager","Higuma the Mountain Bandit camps to the north-west!","Cats keep getting stuck up high around here...","Have you tried the market meat?"));
+mkNpc(-12,-12,"Sailor",{shirt:0x1d3557,pants:0xffffff,hair:0x333333},say("Sailor","A Sea King, the Lord of the Coast, lurks beyond the pier.","Bring your crew aboard — they'll fight from the deck!"));
+mkNpc(118,129.5,"Kaya",{shirt:0xf8e1f4,pants:0xf8e1f4,hair:0xe8c547},say("Kaya","Usopp tells the wildest stories...","Welcome to Syrup Village!"));
+mkNpc(130,134.5,"Villager",{shirt:0x84a98c,pants:0x333333,hair:0x222222},say("Villager","Pirates? Here? ...Oh, hello, Straw Hat.","Quiet village, until the sea gets restless."));
+mkNpc(130,120,"Fisher",{shirt:0xb5838d,pants:0x333333,hair:0x222222},say("Fisher","The fish are huge near Baratie!"));
+mkNpc(-140,156.5,"Sanji",{shirt:0x111111,pants:0x111111,hair:0xf5d142},say("Sanji","Never waste food. Eat up, rubber boy.","The sea's dangerous — but the Baratie is always open."));
+mkNpc(-132,157,"Zeff",{shirt:0xffffff,pants:0x444444,hair:0xdddddd},say("Chef Zeff","Don't track mud in my restaurant!"));
+mkNpc(-148,157,"Patty",{shirt:0xcccccc,pants:0x333333,hair:0x6b4423},say("Patty","Order's up!"));
+function mkCat(x,y,z,home){const g=new THREE.Group();sph(.28,0xe08a2e,0,.28,0,g).scale.set(1,.8,1.4);sph(.2,0xe08a2e,0,.55,.35,g);[-1,1].forEach(s=>cyl(0,.07,.2,0xe08a2e,s*.1,.78,.35,g,4));g.position.set(x,y,z);scene.add(g);cats.push({mesh:g,done:0,home})}
+cyl(.8,.8,1.5,0x8b5a2b,8,G+.75,-6);mkCat(8,G+1.8,-6,[-3,10]);
+box(1.4,1.4,1.4,0xb5793d,-6,G+.7,6);mkCat(-6,G+1.7,6,[3,10]);
+tree(-26,12,1);mkCat(-25,G+2.6,12,[0,11.5]);
+// ---------- boat ----------
+const boat=new THREE.Group(),deck=[[0,.7,-1.6],[-.9,.7,.8],[.9,.7,.8],[0,.7,2.4]];
+box(3,1,6,0x8b4a1f,0,.2,0,boat);{const g=new THREE.ConeGeometry(1.5,2.5,4);g.rotateY(Math.PI/4);const b=new THREE.Mesh(g,mat(0x8b4a1f));b.rotation.x=Math.PI/2;add(b,0,.2,4.2,boat)}
+[-1.5,1.5].forEach(x=>box(.15,.5,6,0x5a3a1b,x,.95,0,boat));cyl(.12,.12,6,0x5a3a1b,0,3.5,.5,boat);box(.08,3.2,2.6,0xffffff,0,4.2,.5,boat);sph(.3,0x111111,.1,4.3,.5,boat);sph(.55,0xf5d142,0,1.3,3.7,boat);
+boat.position.set(6.5,-.1,56);scene.add(boat);
+// ---------- enemies ----------
+function mkEnemy(type,x,z){const big=type=="higuma";const m=mkChar({shirt:big?0x6b1d1d:0x7a4b2a,pants:0x333333,hair:0x222222,band:0xc0392b},big?1.9:1);m.position.set(x,G,z);
+if(big)box(.25,1.6,.25,0x5a3a1b,.65,1.1,.3,m);const e={type,mesh:m,pos:m.position,home:new V3(x,G,z),hp:big?70:14,max:big?70:14,r:big?1.8:.8,h:big?3:1.2,s:big?1.9:1,dmg:big?10:5,spd:big?4.5:5.2,aggro:big?20:16,cd:0,alive:true,targetable:true,flash:0,dead:0};enemies.push(e);return e}
+[[-18,-24],[-26,-20],[-24,-28]].forEach(([x,z])=>mkEnemy("bandit",x,z));const hig=mkEnemy("higuma",-22,-22);
+const sk={type:"sea",grp:new THREE.Group(),home:new V3(0,0,110),hp:100,max:100,r:4.5,h:8,dmg:12,cd:2,alive:true,targetable:false,state:"hide",flash:0,s:1,bite:0};
+sk.pos=sk.grp.position;sk.pos.copy(sk.home);sk.pos.y=-16;scene.add(sk.grp);
+cyl(1.8,2.6,11,0x2e8b57,0,4.5,0,sk.grp,12);sph(3.4,0x2e8b57,0,0,-4,sk.grp).scale.set(1,.6,1.8);
+sk.head=new THREE.Group();sk.head.position.set(0,10,0);sk.grp.add(sk.head);sph(2.4,0x3aa66a,0,0,0,sk.head);box(2.2,1.2,3,0x3aa66a,0,-.4,2.4,sk.head);
+[-1,1].forEach(s=>{sph(.45,0xffee00,s*1.3,.8,1.6,sk.head);sph(.2,0,s*1.3,.8,2,sk.head);cyl(0,.25,.7,0xffffff,s*.8,-1.1,3.6,sk.head,4)});
+enemies.push(sk);
+// ---------- crew ----------
+const CREW=[{n:"Zoro",o:{shirt:0xeeeeee,pants:0x2a2a2a,hair:0x2f9e44,band:0x2f9e44},range:3.6,dmg:3,cdMax:.8,spd:7,col:0xdddddd},
+{n:"Nami",o:{shirt:0xff9f43,pants:0x3b82f6,hair:0xff8c1a},range:12,dmg:3,cdMax:1.4,spd:6,col:0x66ccff},
+{n:"Usopp",o:{shirt:0xe8c547,pants:0x6b4f2a,hair:0x222222,nose:1},range:16,dmg:2,cdMax:1.1,spd:6,col:0xffaa33}];
+function start(n){$("title").style.display="none";player.mesh=mkChar({shirt:0xd62828,pants:0x2a5db0,hair:0x111111,hat:1});player.mesh.position.set(0,G,24);party=[player];
+CREW.slice(0,n-1).forEach((c,i)=>{const o=Object.assign({},c,{mesh:mkChar(c.o),w:new V3(),cd:0});o.mesh.position.set(-2+i*2,G,26);party.push(o)});
+started=true;refreshQ();msg("Welcome to East Blue Town! Talk to the Grocer (yellow ! marker) to start. Press E near people and cats.",7000)}
+// ---------- helpers ----------
+function msg(t,ms=5000){const m=$("msg");m.textContent=t;m.style.opacity=1;clearTimeout(msg.t);msg.t=setTimeout(()=>m.style.opacity=0,ms)}
+function refreshQ(){const l=(d,t)=>`<div>${d?"✅":"⬜"} ${t}</div>`;const all=isl.every(i=>i.home||i.v);
+const obj=!Q.boat?"Help the townsfolk to unlock the boat.":all?"East Blue explored! Hunt the bosses or keep sailing.":"Board the Going Merry at the pier and sail out.";
+$("quests").innerHTML="<b>Quests</b>"+l(Q.gro==2,`Deliver groceries (${Q.delN}/2)`)+l(Q.cats>=3,`Rescue stuck cats (${Q.cats}/3)`)+l(Q.boat,"Unlock the boat")+l(isl[1].v,"Visit Syrup Village")+l(isl[2].v,"Visit Baratie")+l(Q.hig,"★ Defeat Higuma")+l(Q.sk,"★ Defeat the Lord of the Coast")+`<div style="color:#ffd;margin-top:4px">➤ ${obj}</div>`}
+const walkable=(x,z)=>isl.some(i=>Math.hypot(x-i.x,z-i.z)<i.R-.6)||(Math.abs(x)<3&&z>=38&&z<=62.2);
+const ok=(x,z,r)=>walkable(x,z)&&!boxes.some(b=>Math.abs(x-b.x)<b.hw+r&&Math.abs(z-b.z)<b.hd+r);
+function tryMove(p,dx,dz,r){if(ok(p.x+dx,p.z,r))p.x+=dx;if(ok(p.x,p.z+dz,r))p.z+=dz}
+function step(m,t,spd,dt,r){const dx=t.x-m.position.x,dz=t.z-m.position.z,l=Math.hypot(dx,dz);if(l<.01)return;tryMove(m.position,dx/l*spd*dt,dz/l*spd*dt,r);m.rotation.y=Math.atan2(dx,dz)}
+function fx(a,b,col,w=.12){const len=a.distanceTo(b);if(len<.01)return;const g=new THREE.CylinderGeometry(w,w,1,6);g.rotateX(Math.PI/2);const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:col}));m.position.copy(a).add(b).multiplyScalar(.5);m.scale.z=len;scene.add(m);m.lookAt(b);fxs.push({m,t:.18})}
+function nearestEnemy(p,max){let b=null,bd=max;enemies.forEach(e=>{if(!e.alive||!e.targetable)return;const d=D(p,e.pos)-e.r;if(d<bd){bd=d;b=e}});return b}
+function hit(e,n){if(!e.alive||!e.targetable)return;e.hp-=n;e.flash=.15;if(e.hp<=0){e.alive=false;e.targetable=false;
+if(e===hig){Q.hig=1;player.hp=100;msg("Higuma is defeated! The mountain bandits scatter. (HP restored)");refreshQ()}
+if(e===sk){Q.sk=1;msg("The Lord of the Coast sinks beneath the waves!");refreshQ()}}}
+function hurt(n){if(player.inv>0||!started)return;player.hp-=n;player.inv=.5;player.last=0;$("flash").style.opacity=.35;setTimeout(()=>$("flash").style.opacity=0,150);if(player.hp<=0)die()}
+function attack(k){const K=k=="r"?{g:15,d:10,c:2.2,col:0xff5522,w:.2}:{g:3.4,d:4,c:.35,col:0xffa040,w:.13};if(player.cd[k]>0)return;player.cd[k]=K.c;
+const pw=player.w,from=new V3(pw.x,pw.y+1.2,pw.z),t=nearestEnemy(pw,K.g);
+if(t){if(!player.aboard)player.mesh.rotation.y=Math.atan2(t.pos.x-pw.x,t.pos.z-pw.z);fx(from,new V3(t.pos.x,t.pos.y+t.h,t.pos.z),K.col,K.w);hit(t,K.d)}
+else{const a=player.aboard?boatH:player.mesh.rotation.y;fx(from,new V3(from.x+Math.sin(a)*K.g*.4,from.y,from.z+Math.cos(a)*K.g*.4),K.col,K.w)}}
+function setAboard(on){player.aboard=on;vel=0;party.forEach((c,i)=>{if(on){boat.add(c.mesh);c.mesh.position.set(...deck[i]);c.mesh.rotation.set(0,0,0)}else scene.add(c.mesh)})}
+function placeParty(x,z,ax,az){party.forEach((c,k)=>{c.mesh.position.set(x+ax*(k-1.5)*1.3,G,z+az*(k-1.5)*1.3);c.mesh.rotation.set(0,0,0)})}
+function board(){if(!Q.boat){msg("The Going Merry is locked. Deliver the groceries and rescue all 3 cats first!");return}setAboard(true);msg("All aboard! W/S sail · A/D steer · SPACE/R fire at monsters · E near an island to land.")}
+function land(i){let px,pz,ax=1,az=0;
+if(i.home){boatH=0;boat.position.set(6.5,-.1,56);px=0;pz=58}
+else{const dx=boat.position.x-i.x,dz=boat.position.z-i.z,d=Math.hypot(dx,dz)||1,ux=dx/d,uz=dz/d;boat.position.set(i.x+ux*(i.R+6),-.1,i.z+uz*(i.R+6));boatH=Math.atan2(ux,uz);px=i.x+ux*(i.R-3);pz=i.z+uz*(i.R-3);ax=-uz;az=ux}
+boat.rotation.y=boatH;setAboard(false);placeParty(px,pz,ax,az);
+if(!i.home&&!i.v){i.v=1;refreshQ();msg("You've reached "+i.n+"! Talk to the locals, then press E near the boat to sail on."+(isl.every(x=>x.home||x.v)?" 🏴‍☠️ All of East Blue explored — to be continued!":""))}else msg("Landed at "+i.n+". Press E near the boat to board again.")}
+function die(){msg("You were knocked out! You wake up at the East Blue pier...");player.hp=100;player.inv=2;boatH=0;boat.position.set(6.5,-.1,56);boat.rotation.y=0;if(player.aboard)setAboard(false);placeParty(0,58,1,0);if(sk.state=="fight")sk.state="return"}
+function rescue(k){k.done=1;Q.cats++;k.mesh.position.set(k.home[0],G,k.home[1]);msg(`Cat rescued (${Q.cats}/3)!`+unlock());refreshQ()}
+function nearest(){let b=null,bd=1e9;const c=(d,m,label,act)=>{if(d<m&&d<bd){bd=d;b={label,act}}};const pw=player.w;
+if(!player.aboard){npcs.forEach(n=>c(D(pw,n.mesh.position),3.6,"Talk to "+n.name,()=>{msg(n.fn());refreshQ()}));
+cats.forEach(k=>{if(!k.done)c(D(pw,k.mesh.position),3.4,"Rescue the cat",()=>rescue(k))});
+c(D(pw,boat.position),14,Q.boat?"Board the Going Merry":"Going Merry (locked)",board)}
+else isl.forEach(i=>c(D(boat.position,i),i.reach,"Land at "+i.n,()=>land(i)));return b}
+// ---------- input ----------
+addEventListener("keydown",e=>{const k=e.key.length>1?e.key:e.key.toLowerCase();if(!keys[k]&&started&&k=="e"){const n=nearest();if(n)n.act()}keys[k]=1;if([" ","ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(k))e.preventDefault()});
+addEventListener("keyup",e=>{keys[e.key.length>1?e.key:e.key.toLowerCase()]=0});
+addEventListener("pointerdown",()=>drag=1);addEventListener("pointerup",()=>drag=0);addEventListener("pointermove",e=>{if(drag)camYaw-=(e.movementX||0)*.005});
+// ---------- updates ----------
+function updSea(e,dt){const bw=boat.position,dh=D(bw,e.home),db=D(bw,e.pos);e.bite-=dt;e.head.rotation.x=e.bite>0?.9:0;
+if(!e.alive){e.pos.y-=dt*4;if(e.pos.y<-20)e.grp.visible=false;return}
+if(e.state=="hide"){if(player.aboard&&dh<70){e.state="fight";msg("⚠ The Lord of the Coast rises from the sea!")}}
+else if(e.state=="fight"){e.targetable=true;e.pos.y+=(0-e.pos.y)*Math.min(1,dt*2);
+if(!player.aboard||dh>130){e.state="return";e.targetable=false}
+else{if(db>9){const dx=bw.x-e.pos.x,dz=bw.z-e.pos.z,l=Math.hypot(dx,dz);e.pos.x+=dx/l*9*dt;e.pos.z+=dz/l*9*dt}
+e.grp.rotation.y=Math.atan2(bw.x-e.pos.x,bw.z-e.pos.z);if(db<12&&e.cd<=0){hurt(e.dmg);e.cd=2.4;e.bite=.35}}}
+else{e.targetable=false;const dx=e.home.x-e.pos.x,dz=e.home.z-e.pos.z,l=Math.hypot(dx,dz);if(l>1){e.pos.x+=dx/l*12*dt;e.pos.z+=dz/l*12*dt}
+e.pos.y+=(-16-e.pos.y)*Math.min(1,dt);e.hp=Math.min(e.max,e.hp+dt*5);if(l<1&&e.pos.y<-12)e.state="hide"}}
+function updEnemy(e,dt){e.cd-=dt;e.flash=Math.max(0,e.flash-dt);if(e.type=="sea")return updSea(e,dt);
+if(!e.alive){e.dead+=dt;e.mesh.rotation.x=Math.min(1.4,e.dead*3);e.pos.y=G-Math.min(.6,e.dead*.5);if(e.dead>2&&e.mesh.parent)scene.remove(e.mesh);return}
+e.mesh.scale.setScalar(e.s*(1+e.flash*1.2));const pw=player.w,d=D(e.pos,pw),hd=D(e.pos,e.home);
+if(!player.aboard&&d<e.aggro&&hd<e.aggro*2.2){if(d>e.r+.9)step(e.mesh,pw,e.spd,dt,e.r*.6);else{e.mesh.rotation.y=Math.atan2(pw.x-e.pos.x,pw.z-e.pos.z);if(e.cd<=0){hurt(e.dmg);e.cd=1.1}}}
+else if(hd>1){step(e.mesh,e.home,e.spd,dt,e.r*.6);e.hp=Math.min(e.max,e.hp+dt*2)}}
+function updCrew(c,i,dt){c.cd-=dt;const pw=player.w,me=c.w,t=nearestEnemy(me,15);
+if(t&&D(pw,t.pos)<28){const d=D(me,t.pos)-t.r,rg=player.aboard?Math.max(c.range,10):c.range;
+if(d<=rg&&c.cd<=0){fx(new V3(me.x,me.y+1.3,me.z),new V3(t.pos.x,t.pos.y+t.h,t.pos.z),c.col,.07);hit(t,c.dmg);c.cd=c.cdMax;if(!player.aboard)c.mesh.rotation.y=Math.atan2(t.pos.x-me.x,t.pos.z-me.z)}
+if(!player.aboard&&d>Math.min(rg*.8,8))step(c.mesh,t.pos,c.spd,dt,.4);return}
+if(player.aboard)return;const a=(i+1)*1.9,g=new V3(pw.x+Math.cos(a)*2.8,G,pw.z+Math.sin(a)*2.8),dd=D(me,pw);
+if(dd>30){c.mesh.position.set(pw.x+Math.cos(a)*2.8,G,pw.z+Math.sin(a)*2.8)}else if(D(me,g)>1.2)step(c.mesh,g,c.spd*(dd>8?1.5:1),dt,.4);else c.mesh.position.y=G}
+function updCam(dt){const tp=player.w,onB=player.aboard;if(keys.ArrowLeft)camYaw+=1.8*dt;if(keys.ArrowRight)camYaw-=1.8*dt;
+if(onB&&!drag&&!keys.ArrowLeft&&!keys.ArrowRight){let d=boatH+Math.PI-camYaw;d=Math.atan2(Math.sin(d),Math.cos(d));camYaw+=d*Math.min(1,dt*1.5)}
+const dist=onB?20:11,hh=onB?10:6.5;cam.position.set(tp.x+Math.sin(camYaw)*dist,tp.y+hh,tp.z+Math.cos(camYaw)*dist);cam.lookAt(tp.x,tp.y+1.5,tp.z)}
+const clock=new THREE.Clock();
+function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05);T+=dt;
+if(!started){orbit+=dt*.1;cam.position.set(Math.sin(orbit)*70,28,Math.cos(orbit)*70);cam.lookAt(0,0,0);ren.render(scene,cam);return}
+// boat
+if(player.aboard){const th=(keys.w?1:0)-(keys.s?1:0),tr=(keys.a?1:0)-(keys.d?1:0);vel+=th*8*dt;vel*=1-Math.min(1,.5*dt);vel=Math.max(-5,Math.min(14,vel));
+boatH+=tr*1.0*dt*Math.min(1,.4+Math.abs(vel)/5)*(vel<-.5?-1:1);boat.position.x+=Math.sin(boatH)*vel*dt;boat.position.z+=Math.cos(boatH)*vel*dt;
+isl.forEach(i=>{const dx=boat.position.x-i.x,dz=boat.position.z-i.z,d=Math.hypot(dx,dz)||1,m=i.R+3.5;if(d<m){boat.position.x=i.x+dx/d*m;boat.position.z=i.z+dz/d*m;vel*=.5}});
+boat.position.x=Math.max(-300,Math.min(300,boat.position.x));boat.position.z=Math.max(-300,Math.min(300,boat.position.z))}
+boat.rotation.y=boatH;boat.position.y=-.1+Math.sin(T*2)*.06;boat.rotation.z=Math.sin(T*1.5)*.03;
+party.forEach(c=>c.mesh.getWorldPosition(c.w));
+// player
+const pm=player.mesh;player.inv-=dt;player.last+=dt;player.cd.p-=dt;player.cd.r-=dt;if(player.last>5&&player.hp<100)player.hp=Math.min(100,player.hp+3*dt);
+if(!player.aboard){const ix=(keys.d?1:0)-(keys.a?1:0),iz=(keys.w?1:0)-(keys.s?1:0);
+if(ix||iz){const s=Math.sin(camYaw),c=Math.cos(camYaw);let dx=-s*iz+c*ix,dz=-c*iz-s*ix;const l=Math.hypot(dx,dz);dx/=l;dz/=l;tryMove(pm.position,dx*8*dt,dz*8*dt,.5);pm.rotation.y=Math.atan2(dx,dz);pm.position.y=G+Math.abs(Math.sin(T*12))*.1}else pm.position.y=G}
+if(keys[" "])attack("p");if(keys.r)attack("r");
+party.slice(1).forEach((c,i)=>updCrew(c,i,dt));enemies.forEach(e=>updEnemy(e,dt));
+for(let i=fxs.length-1;i>=0;i--){const f=fxs[i];f.t-=dt;if(f.t<=0){scene.remove(f.m);f.m.geometry.dispose();f.m.material.dispose();fxs.splice(i,1)}}
+// npc/cat flavour
+npcs.forEach(n=>{const d=D(player.w,n.mesh.position);if(d<8)n.mesh.rotation.y=Math.atan2(player.w.x-n.mesh.position.x,player.w.z-n.mesh.position.z);if(n.mark){n.mark.position.y=2.7+Math.sin(T*4)*.1}});
+grocer.mark.visible=!Q.gro;baker.mark.visible=Q.gro==1&&!Q.del.baker;fisher.mark.visible=Q.gro==1&&!Q.del.fish;
+cats.forEach(k=>{if(k.done)k.mesh.position.y=G+Math.abs(Math.sin(T*3))*.15});
+// HUD
+$("hp").style.width=Math.max(0,player.hp)+"%";const pr=nearest();$("prompt").style.display=pr?"block":"none";if(pr)$("prompt").textContent="[E] "+pr.label;
+let bs=null;if(sk.state=="fight"&&sk.alive)bs=sk;else if(hig.alive&&!player.aboard&&D(player.w,hig.pos)<28)bs=hig;
+$("boss").style.display=bs?"block":"none";if(bs){$("bn").textContent=bs===sk?"Lord of the Coast":"Higuma";$("bosshp").style.width=Math.max(0,bs.hp/bs.max*100)+"%"}
+updCam(dt);ren.render(scene,cam)}
+frame();
+</script></body></html>
