@@ -836,14 +836,11 @@
 
   <div id="title">
     <h1>🏴‍☠️ East Blue Adventure</h1>
-    <p>Choose your party size (active crew slots)</p>
-    <button onclick="start(1)">Solo — Luffy</button>
-    <button onclick="start(2)">2 players — 1 crew slot</button>
-    <button onclick="start(3)">3 players — 2 crew slots</button>
-    <button onclick="start(4)">4 players — 3 crew slots</button>
+    <p>Luffy + up to 4 AI crewmates (Zoro, Nami, Usopp, Sanji)</p>
+    <button onclick="start(5)">Start Adventure</button>
     <button id="bHelp2">? How to Play</button>
     <p id="rot">📱 Tip: rotate your device to landscape for the best view.</p>
-    <p style="max-width: 440px; font-size: 13px;">Follow Luffy's journey across East Blue. Recruit crewmates on each island to fight alongside you!</p>
+    <p style="max-width: 440px; font-size: 13px;">Follow Luffy's journey across East Blue. Crewmates are AI-controlled and fight beside you.</p>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -2354,7 +2351,8 @@
       [0, 0.7, -1.6],
       [-0.9, 0.7, 0.8],
       [0.9, 0.7, 0.8],
-      [0, 0.7, 2.4]
+      [-0.9, 0.7, 2.2],
+      [0.9, 0.7, 2.2]
     ];
 
     function syncParty() {
@@ -4573,7 +4571,7 @@
       soundFX.startMusic();
 
       $("title").style.display = "none";
-      slots = partySize - 1;
+      slots = 4;
       player.mesh = mkChar(OF.luffy, 1);
       player.mesh.position.set(0, G, 24);
       player.w.set(0, G, 24);
