@@ -1043,7 +1043,8 @@
     let wpDone = 0;
     let camRecent = 0;
     let lastYaw = 0;
-    let lastCamY = 0;
+    let lastCamY = 0; // used only by touch/mouse drag
+    let lastPitch = 0; // used only by the tutorial
 
     const gat = { t: 0, n: 0 };
     const Q = { gro: 0, del: {}, delN: 0, cats: 0, ready: 0, boat: 0, hig: 0, sk: 0 };
@@ -1497,6 +1498,22 @@
 
     document.addEventListener("gesturestart", e => e.preventDefault());
     document.addEventListener("contextmenu", e => e.preventDefault());
+    document.addEventListener("dblclick", e => e.preventDefault());
+
+    // Block double-tap zoom (iOS Safari ignores user-scalable=no)
+    let lastTouchEnd = 0;
+    document.addEventListener(
+      "touchend",
+      e => {
+        const now = Date.now();
+        const onButton = e.target.closest && e.target.closest("button, input");
+        if (now - lastTouchEnd < 350 && !onButton) {
+          e.preventDefault();
+        }
+        lastTouchEnd = now;
+      },
+      { passive: false }
+    );
 
     addEventListener("pointerdown", e => {
       if (e.target && e.target.tagName === "BUTTON") {
@@ -4567,9 +4584,9 @@
       tut.mv += D(player.w, tut.lp);
       tut.lp.x = player.w.x;
       tut.lp.z = player.w.z;
-      tut.cam += Math.abs(camYaw - lastYaw) + Math.abs(camPitch - lastCamY);
+      tut.cam += Math.abs(camYaw - lastYaw) + Math.abs(camPitch - lastPitch);
       lastYaw = camYaw;
-      lastCamY = camPitch;
+      lastPitch = camPitch;
 
       while (tut.i < TUT.length && TUT[tut.i][1]()) {
         tut.i++;
@@ -4615,7 +4632,7 @@
         () => {
           tut.on = 1;
           lastYaw = camYaw;
-          lastCamY = camPitch;
+          lastPitch = camPitch;
           showTut();
         }
       );
