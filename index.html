@@ -1533,11 +1533,13 @@
     // Folder layout:
     //   ./assets/audio/luffy/East Blue Town/luffy_*.mp3   (East Blue Town + Sea King encounter)
     //   ./assets/audio/luffy/Shell Town/luffy_*.mp3       (Rika, Coby, Zoro, Morgan)
+    //   ./assets/audio/luffy/Orange Town/luffy_*.mp3      (Boodle, Buggy, Nami)
     // Add a new arc by creating another subfolder constant (e.g. VOICE_ORANGE = "Orange Town/")
     // and prefixing its clip filenames with it. Spaces in folder names are URL-encoded automatically.
     const VOICE_DIR = "./assets/audio/luffy/";
     const VOICE_TOWN = "East Blue Town/";
     const VOICE_SHELL = "Shell Town/";
+    const VOICE_ORANGE = "Orange Town/";
     const VOICE_CLIPS = {
       intro_adventure_starts: VOICE_TOWN + "luffy_intro_adventure_starts.mp3",
       making_pirate_king: VOICE_TOWN + "luffy_making_pirate_king.mp3",
@@ -1562,7 +1564,15 @@
       zoro_post_fight_question: VOICE_SHELL + "luffy_zoro_post_fight_question.mp3",
       zoro_recruit_ask: VOICE_SHELL + "luffy_zoro_recruit_ask.mp3",
       zoro_recruit_yes: VOICE_SHELL + "luffy_zoro_recruit_yes.mp3",
-      zoro_recruit_no: VOICE_SHELL + "luffy_zoro_recruit_no.mp3"
+      zoro_recruit_no: VOICE_SHELL + "luffy_zoro_recruit_no.mp3",
+
+      // Orange Town
+      boodle_free_villagers: VOICE_ORANGE + "luffy_boodle_free_villagers.mp3",
+      buggy_lets_fight: VOICE_ORANGE + "luffy_buggy_lets_fight.mp3",
+      nami_youre_a_thief: VOICE_ORANGE + "luffy_nami_youre_a_thief.mp3",
+      nami_recruit_ask: VOICE_ORANGE + "luffy_nami_recruit_ask.mp3",
+      nami_recruit_forced: VOICE_ORANGE + "luffy_nami_recruit_forced.mp3",
+      nami_recruit_yes: VOICE_ORANGE + "luffy_nami_recruit_yes.mp3"
     };
 
     // Every clip gets its own preloaded <audio> element, so playing a line is just
@@ -2718,7 +2728,7 @@
           [
             "Maybe later...",
             () => [
-              ...L("Luffy", "No way! I already decided — you're our navigator, Nami! Shishishi!"),
+              LV("nami_recruit_forced", "No way! I already decided — you're our navigator, Nami! Shishishi!"),
               ...L("Nami", "Hey! You can't just decide that for me! ...Although knowing you idiots, you'd sail straight into a whirlpool without me."),
               ...L("Nami", "We need a navigator to leave Orange Town anyway. Ask me properly!"),
               promptNode
@@ -3468,7 +3478,7 @@
             s.step = 1;
             return [
               ...L("Mayor Boodle", "Thank goodness, a stranger! Buggy's pirates have turned my town upside-down and locked three of my people in cages."),
-              ...L("Luffy", "A clown with a cannon? Sounds like trouble. I'll free them!"),
+              LV("boodle_free_villagers", "A clown with a cannon? Sounds like trouble. I'll free them!"),
               ...L("Mayor Boodle", "Please hurry. When the cages are open, that red-nosed fool will come out to fight — he can't resist a scene.")
             ];
           }
@@ -3494,7 +3504,7 @@
             if (E.buggy.alive) {
               return [
                 ...L("Nami", "Don't look at me like that. I'm a thief — I only rob pirates, and Buggy's gang is first on my list."),
-                ...L("Luffy", "You're a thief? Cool!"),
+                LV("nami_youre_a_thief", "You're a thief? Cool!"),
                 ...L("Nami", "Idiot. Beat that clown and maybe I'll talk to you. I need his treasure map.")
               ];
             }
@@ -3502,14 +3512,14 @@
               "Nami",
               [
                 ...L("Nami", "Wait... you actually beat Buggy? Hmph. I hate to admit it — you're strong, strawhat."),
-                ...L("Luffy", "Join my crew! You can be our navigator!"),
+                LV("nami_recruit_ask", "Join my crew! You can be our navigator!"),
                 ...L("Nami", "A navigator? I've drawn maps since I was a kid. I'd have to be crazy to join pirates... but I want to chart every sea."),
                 ...L("Nami", "Without me, your Merry can't even leave the main trade route past Orange Town. With my charts you can sail anywhere in East Blue.")
               ],
               "So, Luffy — do I come aboard as your navigator?",
               [
                 ...L("Nami", "Fine. But only for the treasure! Now — Syrup Village and the Baratie are on my chart. Steer wherever you like."),
-                ...L("Luffy", "Shishishi! Free sailing! Thanks, navigator!")
+                LV("nami_recruit_yes", "Shishishi! Free sailing! Thanks, navigator!")
               ]
             );
           },
@@ -3553,7 +3563,7 @@
             wake([E.buggy], [
               ...L("Narrator", "Laughter booms across the square — then a cannon fires!"),
               ...L("Buggy the Clown", "GYAHAHA! Who dared open my cages? I'm the Great Captain Buggy — and I'm FLAMBOYANT!"),
-              ...L("Luffy", "You're the clown with the cannon! Shishishi! Let's fight!"),
+              LV("buggy_lets_fight", "You're the clown with the cannon! Shishishi! Let's fight!"),
               ...L("Buggy the Clown", "Nobody calls me a clown! Prepare to be CHOPPED!")
             ]);
           }
