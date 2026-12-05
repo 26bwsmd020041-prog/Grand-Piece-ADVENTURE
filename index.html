@@ -1486,6 +1486,7 @@
       try {
         if (soundFX.ctx) {
           if (document.hidden) {
+            voice.stop();
             soundFX.ctx.suspend();
           } else {
             soundFX.ctx.resume();
@@ -1520,6 +1521,85 @@
         soundFX.playClick();
       }
     });
+
+    // ---------- Luffy Voicelines ----------
+    // All clips live in one folder. Change VOICE_DIR if you keep them elsewhere.
+    const VOICE_DIR = "./assets/audio/luffy/";
+    const VOICE_CLIPS = {
+      intro_adventure_starts: "luffy_intro_adventure_starts.mp3",
+      making_pirate_king: "luffy_making_pirate_king.mp3",
+      makino_meat_first: "luffy_makino_meat_first.mp3",
+      grocer_any_meat: "luffy_grocer_any_meat.mp3",
+      grocer_deal: "luffy_grocer_deal.mp3",
+      baker_fresh_bread: "luffy_baker_fresh_bread.mp3",
+      baker_cats_okay: "luffy_baker_cats_okay.mp3",
+      fisherman_sea_king: "luffy_fisherman_sea_king.mp3",
+      wheres_my_roast: "luffy_wheres_my_roast.mp3",
+      mayor_got_ship: "luffy_mayor_got_ship.mp3",
+      mayor_real_ship: "luffy_mayor_real_ship.mp3",
+      mayor_pirate_hunter: "luffy_mayor_pirate_hunter.mp3",
+      higuma_bring_it_on: "luffy_higuma_bring_it_on.mp3",
+      seaking_ambush: "luffy_seaking_ambush.mp3"
+    };
+
+    const voice = {
+      el: null,
+      vol: 0.95,
+
+      init() {
+        if (!this.el) {
+          try {
+            this.el = new Audio();
+            this.el.preload = "auto";
+          } catch (err) {
+            this.el = null;
+          }
+        }
+        return this.el;
+      },
+
+      isPlaying() {
+        return !!(this.el && !this.el.paused && !this.el.ended);
+      },
+
+      stop() {
+        if (!this.el) {
+          return;
+        }
+        try {
+          this.el.pause();
+          this.el.currentTime = 0;
+        } catch (err) {
+          // Ignore: nothing loaded yet
+        }
+      },
+
+      play(key) {
+        this.stop();
+        if (!key || soundFX.muted) {
+          return;
+        }
+        const file = VOICE_CLIPS[key];
+        if (!file) {
+          console.warn("Unknown voice clip key:", key);
+          return;
+        }
+        const el = this.init();
+        if (!el) {
+          return;
+        }
+        try {
+          el.src = VOICE_DIR + file;
+          el.volume = this.vol;
+          const p = el.play();
+          if (p && p.catch) {
+            p.catch(err => console.warn("Voice clip could not play:", VOICE_DIR + file, err && err.message));
+          }
+        } catch (err) {
+          // Missing or blocked audio must never break dialogue
+        }
+      }
+    };
 
     // ---------- Ocean & Wave Simulation ----------
     const SEG = isTouchDevice ? 70 : 100;
@@ -2250,6 +2330,11 @@
       return lines.map(text => `${speaker}: ${text}`);
     }
 
+    // A Luffy line with a voice clip. `key` must exist in VOICE_CLIPS.
+    function LV(key, text) {
+      return { n: "Luffy", t: text, v: key };
+    }
+
     // ---------- Enemies ----------
     const ET = {
       dummy: { n: "Training Dummy", hp: 9999, dmg: 0, spd: 0, s: 1, sh: 0xc9a66b, pa: 0xc9a66b, hair: 0xc9a66b, skin: 0xc9a66b },
@@ -2617,6 +2702,7 @@
       $("dt").textContent = "";
       $("dc").innerHTML = "";
       $("dh").textContent = "";
+      voice.play(p.v);
 
       if (p.n === "Narrator") {
         dlg.cam = null;
@@ -2636,7 +2722,7 @@
       dlg.pos += dt * 48;
       const nextPos = Math.floor(dlg.pos);
 
-      if (nextPos > prevPos && nextPos % 2 === 0 && p.t[nextPos - 1] && p.t[nextPos - 1] !== " ") {
+      if (nextPos > prevPos && nextPos % 2 === 0 && p.t[nextPos - 1] && p.t[nextPos - 1] !== " " && !voice.isPlaying()) {
         const pitch = p.n === "Luffy" ? 620 : p.n === "Narrator" ? 330 : 480;
         sfx("blip", pitch);
       }
@@ -2702,6 +2788,7 @@
     }
 
     function endDlg() {
+      voice.stop();
       dlg.on = 0;
       $("dlg").style.display = "none";
       document.body.classList.remove("cine");
@@ -2889,10 +2976,10 @@
           Q.gro = 1;
           return [
             ...L("Grocer", "Luffy! Perfect timing, my boy. My delivery cart broke a wheel this morning."),
-            ...L("Luffy", "Meat?! Is any of that meat?"),
+            LV("grocer_any_meat", "Meat?! Is any of that meat?"),
             ...L("Grocer", "Ha! Some of it. Take these crates to the Baker and the Fisherman — they've been waiting all day."),
             ...L("Grocer", "Do it right and I'll slip a roast into your bag. Deal?"),
-            ...L("Luffy", "Deal! Leave it to me!")
+            LV("grocer_deal", "Deal! Leave it to me!")
           ];
         }
         if (Q.gro === 1) {
@@ -2905,7 +2992,7 @@
         }
         return [
           ...L("Grocer", "You did it! Everyone's fed because of you."),
-          ...L("Luffy", "Shishishi! Where's my roast?"),
+          LV("wheres_my_roast", "Shishishi! Where's my roast?"),
           ...L("Grocer", "Right here — go on, eat. You'll need your strength out at sea.")
         ];
       },
@@ -2922,9 +3009,9 @@
           deliver("baker");
           return [
             ...L("Baker", "Is that flour I smell? Oh, bless the Grocer — and you, Luffy."),
-            ...L("Luffy", "Is that fresh bread?"),
+            LV("baker_fresh_bread", "Is that fresh bread?"),
             ...L("Baker", "Only if you promise to share it with the cats. They love the crust."),
-            ...L("Luffy", "Cats? ...Okay!")
+            LV("baker_cats_okay", "Cats? ...Okay!")
           ];
         }
         return Q.del.baker
@@ -2945,7 +3032,7 @@
           return [
             ...L("Fisherman", "Salt and hooks! Just what I needed. Thanks, kid."),
             ...L("Fisherman", "Strange waters lately — a huge shadow circles beyond the pier. The old-timers call it the Lord of the Coast."),
-            ...L("Luffy", "A Sea King?! I want to fight it!"),
+            LV("fisherman_sea_king", "A Sea King?! I want to fight it!"),
             ...L("Fisherman", "Haha, not yet, kid. Not yet.")
           ];
         }
@@ -2969,10 +3056,10 @@
           return [
             ...L("Mayor", "Luffy! The whole town is talking. Groceries delivered, every stray cat rescued — you've earned our thanks."),
             ...L("Mayor", "A pirate needs a ship. The old caravel at the pier is yours — the Going Merry. Treat her well."),
-            ...L("Luffy", "Woooah! A real ship! Shishishi!"),
+            LV("mayor_real_ship", "Woooah! A real ship! Shishishi!"),
             ...L("Mayor", "Mind the Lord of the Coast, boy. Sailors say a Sea King lurks in open water, halfway to Shell Town."),
             ...L("Mayor", "And to the west lies Shell Town. A Marine captain called Morgan rules it with an iron axe. They say he keeps a feared pirate hunter tied up in his yard."),
-            ...L("Luffy", "A pirate hunter? He sounds strong! I want him on my crew!"),
+            LV("mayor_pirate_hunter", "A pirate hunter? He sounds strong! I want him on my crew!"),
             ...L("Mayor", "Then follow your heart, young captain. Sail to Shell Town.")
           ];
         }
@@ -2981,7 +3068,7 @@
         }
         return [
           ...L("Mayor", "Ah, young Luffy! I hear you want to be Pirate King."),
-          ...L("Luffy", "I'm gonna be! Got a ship for me?"),
+          LV("mayor_got_ship", "I'm gonna be! Got a ship for me?"),
           ...L("Mayor", "Ha! Show me you can look after others first — deliver the Grocer's goods and rescue the stray cats. Then we'll talk about boats.")
         ];
       },
@@ -3015,10 +3102,10 @@
         if (!tut.done) {
           return [
             ...L("Makino", "Oh, Luffy! Morning! Still dreaming about being Pirate King?"),
-            ...L("Luffy", "Shishishi! I'm gonna be King of the Pirates, Makino!"),
+            LV("making_pirate_king", "Shishishi! I'm gonna be King of the Pirates, Makino!"),
             ...L("Makino", "Then you'll need a ship, a crew and a lot of meat. Start by helping around town — the Grocer could use a hand, and cats keep getting stuck up high."),
             ...L("Makino", "Do enough good deeds and the Mayor will lend you a boat. Oh — and keep away from Higuma's bandits in the north-west woods!"),
-            ...L("Luffy", "Got it! Meat first, sea second!")
+            LV("makino_meat_first", "Got it! Meat first, sea second!")
           ];
         }
         return Q.boat
@@ -4393,7 +4480,7 @@
           startDlg(
             [
               ...L("Narrator", "Halfway to Shell Town the sea suddenly bulges. The Going Merry shudders to a stop as a colossal green neck erupts beside the hull — the Lord of the Coast!"),
-              ...L("Luffy", "Woah! A Sea King! He's HUGE! Shishishi — let's fight!"),
+              LV("seaking_ambush", "Woah! A Sea King! He's HUGE! Shishishi — let's fight!"),
               ...L("Narrator", "Run, jump and fight on the deck! But beware: leaping over the rail means falling overboard.")
             ],
             null
@@ -4625,7 +4712,7 @@
       startDlg(
         [
           ...L("Narrator", "East Blue. A quiet seaside town where a boy in a straw hat dreams of the greatest treasure in the world..."),
-          ...L("Luffy", "Shishishi! Today's the day my adventure starts! I'm gonna be King of the Pirates!"),
+          LV("intro_adventure_starts", "Shishishi! Today's the day my adventure starts! I'm gonna be King of the Pirates!"),
           ...L("Narrator", "But a pirate needs to know how to move, fight... and eat. Let's start with the basics.")
         ],
         null,
@@ -4914,7 +5001,12 @@
     $("hbG").addEventListener("click", () => setHelpTab("g"));
     setHelpTab(isTouchDevice ? "m" : "p");
 
-    $("bMute").addEventListener("click", () => soundFX.toggleMute());
+    $("bMute").addEventListener("click", () => {
+      soundFX.toggleMute();
+      if (soundFX.muted) {
+        voice.stop();
+      }
+    });
     $("bQ").addEventListener("click", () => $("quests").classList.toggle("open"));
 
     const docEl = document.documentElement;
@@ -5598,7 +5690,7 @@
         wake([E.hig], [
           ...L("Narrator", "The last bandit falls. The woods go silent... then the ground shakes."),
           ...L("Higuma", "You little brats wrecked my men! I'm Higuma, the Mountain Bandit — and I'll crush you!"),
-          ...L("Luffy", "Big bear guy! Shishishi — bring it on!")
+          LV("higuma_bring_it_on", "Big bear guy! Shishishi — bring it on!")
         ]);
       }
 
