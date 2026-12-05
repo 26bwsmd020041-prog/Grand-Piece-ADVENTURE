@@ -1479,7 +1479,14 @@
     }
 
     ["pointerdown", "touchstart", "keydown"].forEach(evtName => {
-      addEventListener(evtName, () => soundFX.unlock(), { passive: true });
+      addEventListener(
+        evtName,
+        () => {
+          soundFX.unlock();
+          voice.prime();
+        },
+        { passive: true }
+      );
     });
 
     document.addEventListener("visibilitychange", () => {
@@ -1523,59 +1530,124 @@
     });
 
     // ---------- Luffy Voicelines ----------
-    // All clips live in one folder. Change VOICE_DIR if you keep them elsewhere.
+    // Folder layout:
+    //   ./assets/audio/luffy/East Blue Town/luffy_*.mp3   (East Blue Town + Sea King encounter)
+    // Add a new arc by creating another subfolder constant (e.g. VOICE_SHELL = "Shell Town/")
+    // and prefixing its clip filenames with it. Spaces in folder names are URL-encoded automatically.
     const VOICE_DIR = "./assets/audio/luffy/";
+    const VOICE_TOWN = "East Blue Town/";
     const VOICE_CLIPS = {
-      intro_adventure_starts: "luffy_intro_adventure_starts.mp3",
-      making_pirate_king: "luffy_making_pirate_king.mp3",
-      makino_meat_first: "luffy_makino_meat_first.mp3",
-      grocer_any_meat: "luffy_grocer_any_meat.mp3",
-      grocer_deal: "luffy_grocer_deal.mp3",
-      baker_fresh_bread: "luffy_baker_fresh_bread.mp3",
-      baker_cats_okay: "luffy_baker_cats_okay.mp3",
-      fisherman_sea_king: "luffy_fisherman_sea_king.mp3",
-      wheres_my_roast: "luffy_wheres_my_roast.mp3",
-      mayor_got_ship: "luffy_mayor_got_ship.mp3",
-      mayor_real_ship: "luffy_mayor_real_ship.mp3",
-      mayor_pirate_hunter: "luffy_mayor_pirate_hunter.mp3",
-      higuma_bring_it_on: "luffy_higuma_bring_it_on.mp3",
-      seaking_ambush: "luffy_seaking_ambush.mp3",
-      // Shell Town
-      rika_find_swords: "luffy_rika_find_swords.mp3",
-      coby_marine_hopeful: "luffy_coby_marine_hopeful.mp3",
-      zoro_why_tied_up: "luffy_zoro_why_tied_up.mp3",
-      zoro_recruit_ask: "luffy_zoro_recruit_ask.mp3",
-      zoro_recruit_yes: "luffy_zoro_recruit_yes.mp3",
-      zoro_recruit_no: "luffy_zoro_recruit_no.mp3"
+      intro_adventure_starts: VOICE_TOWN + "luffy_intro_adventure_starts.mp3",
+      making_pirate_king: VOICE_TOWN + "luffy_making_pirate_king.mp3",
+      makino_meat_first: VOICE_TOWN + "luffy_makino_meat_first.mp3",
+      grocer_any_meat: VOICE_TOWN + "luffy_grocer_any_meat.mp3",
+      grocer_deal: VOICE_TOWN + "luffy_grocer_deal.mp3",
+      baker_fresh_bread: VOICE_TOWN + "luffy_baker_fresh_bread.mp3",
+      baker_cats_okay: VOICE_TOWN + "luffy_baker_cats_okay.mp3",
+      fisherman_sea_king: VOICE_TOWN + "luffy_fisherman_sea_king.mp3",
+      wheres_my_roast: VOICE_TOWN + "luffy_wheres_my_roast.mp3",
+      mayor_got_ship: VOICE_TOWN + "luffy_mayor_got_ship.mp3",
+      mayor_real_ship: VOICE_TOWN + "luffy_mayor_real_ship.mp3",
+      mayor_pirate_hunter: VOICE_TOWN + "luffy_mayor_pirate_hunter.mp3",
+      higuma_bring_it_on: VOICE_TOWN + "luffy_higuma_bring_it_on.mp3",
+      seaking_ambush: VOICE_TOWN + "luffy_seaking_ambush.mp3"
     };
 
+    // Every clip gets its own preloaded <audio> element, so playing a line is just
+    // "rewind + play" on audio that is already buffered (no src swap, no network wait).
     const voice = {
-      el: null,
       vol: 0.95,
+      els: {},
+      cur: null,
+      primed: false,
 
-      init() {
-        if (!this.el) {
-          try {
-            this.el = new Audio();
-            this.el.preload = "auto";
-          } catch (err) {
-            this.el = null;
-          }
+      url(file) {
+        return encodeURI(VOICE_DIR + file);
+      },
+
+      load(key) {
+        if (key in this.els) {
+          return this.els[key];
         }
-        return this.el;
+        const file = VOICE_CLIPS[key];
+        if (!file) {
+          console.warn("Unknown voice clip key:", key);
+          return null;
+        }
+        let el = null;
+        try {
+          el = new Audio();
+          el.preload = "auto";
+          el.volume = this.vol;
+          el.addEventListener("error", () => {
+            console.warn("Voice clip failed to load:", this.url(file));
+          });
+          el.src = this.url(file);
+          el.load();
+        } catch (err) {
+          el = null;
+        }
+        this.els[key] = el;
+        return el;
+      },
+
+      preloadAll() {
+        Object.keys(VOICE_CLIPS).forEach(key => this.load(key));
+      },
+
+      // Browsers that ignore preload until a user gesture (iOS Safari, some Android
+      // browsers) get every clip unlocked and buffered on the first tap/key press.
+      prime() {
+        if (this.primed) {
+          return;
+        }
+        this.primed = true;
+        Object.keys(VOICE_CLIPS).forEach(key => {
+          const el = this.load(key);
+          if (!el) {
+            return;
+          }
+          const finish = () => {
+            el.muted = false;
+            if (this.cur !== el) {
+              try {
+                el.pause();
+                el.currentTime = 0;
+              } catch (err) {
+                // Ignore: nothing buffered yet
+              }
+            }
+          };
+          try {
+            el.muted = true;
+            const p = el.play();
+            if (p && p.then) {
+              p.then(finish).catch(() => {
+                el.muted = false;
+              });
+            } else {
+              finish();
+            }
+          } catch (err) {
+            el.muted = false;
+          }
+        });
       },
 
       isPlaying() {
-        return !!(this.el && !this.el.paused && !this.el.ended);
+        const el = this.cur;
+        return !!(el && !el.paused && !el.ended);
       },
 
       stop() {
-        if (!this.el) {
+        const el = this.cur;
+        this.cur = null;
+        if (!el) {
           return;
         }
         try {
-          this.el.pause();
-          this.el.currentTime = 0;
+          el.pause();
+          el.currentTime = 0;
         } catch (err) {
           // Ignore: nothing loaded yet
         }
@@ -1586,27 +1658,33 @@
         if (!key || soundFX.muted) {
           return;
         }
-        const file = VOICE_CLIPS[key];
-        if (!file) {
-          console.warn("Unknown voice clip key:", key);
-          return;
-        }
-        const el = this.init();
+        const el = this.load(key);
         if (!el) {
           return;
         }
         try {
-          el.src = VOICE_DIR + file;
+          el.muted = false;
           el.volume = this.vol;
+          if (el.currentTime !== 0) {
+            el.currentTime = 0;
+          }
+          this.cur = el;
           const p = el.play();
           if (p && p.catch) {
-            p.catch(err => console.warn("Voice clip could not play:", VOICE_DIR + file, err && err.message));
+            p.catch(err => {
+              if (this.cur === el) {
+                this.cur = null;
+              }
+              console.warn("Voice clip could not play:", el.src, err && err.message);
+            });
           }
         } catch (err) {
           // Missing or blocked audio must never break dialogue
         }
       }
     };
+
+    voice.preloadAll();
 
     // ---------- Ocean & Wave Simulation ----------
     const SEG = isTouchDevice ? 70 : 100;
@@ -3214,7 +3292,7 @@
             return [
               ...L("Rika", "You're not with the Marines, are you? Good. Listen — Captain Morgan rules this town with an iron axe."),
               ...L("Rika", "His son Helmeppo stole three swords from the prisoner in the yard — the pirate hunter. They're hidden around town."),
-              LV("rika_find_swords", "He took a swordsman's swords? That's low. I'll find them!"),
+              ...L("Luffy", "He took a swordsman's swords? That's low. I'll find them!"),
               ...L("Rika", "Bring them back and Morgan will come for you himself. Be careful, stranger.")
             ];
           }
@@ -3233,7 +3311,7 @@
         { d: 1, shirt: 0xe8d8b0, pants: 0x555555, hair: 0xe9a3c9, hs: "short" },
         () => [
           ...L("Coby", "I-I'm Coby. I used to be a cabin boy for a pirate named Alvida. Now I'm just... hiding."),
-          LV("coby_marine_hopeful", "Shishishi! A pirate and a Marine hopeful? Cool!"),
+          ...L("Luffy", "Shishishi! A pirate and a Marine hopeful? Cool!"),
           ...L("Coby", "Don't underestimate Captain Morgan — nobody has ever beaten him! But the man tied up in the yard... Roronoa Zoro... people say he's a demon.")
         ]
       );
@@ -3263,19 +3341,19 @@
               "Zoro",
               [
                 ...L("Narrator", "Morgan's axe clatters to the ground. The Marines scatter. Rika and the townsfolk cheer."),
-                LV("zoro_why_tied_up", "Hey, pirate hunter! Why did you let them tie you up like that?"),
+                ...L("Luffy", "Hey, pirate hunter! Why did you let them tie you up like that?"),
                 ...L("Zoro", "A bet with Helmeppo. Survive a month and he'd free me... but you cut me loose and beat the captain. I owe you a debt, straw hat."),
-                LV("zoro_recruit_ask", "Then pay it! Join my crew! I'm gonna be King of the Pirates!"),
+                ...L("Luffy", "Then pay it! Join my crew! I'm gonna be King of the Pirates!"),
                 ...L("Zoro", "King of the Pirates? That's a bloody road. Fine — I'm going to be the world's greatest swordsman. If you get in my way, I'll cut you down.")
               ],
               "So, Luffy... do I sign on?",
               [
                 ...L("Zoro", "Then we're partners. Captain."),
-                LV("zoro_recruit_yes", "Shishishi! Our first crewmate!")
+                ...L("Luffy", "Shishishi! Our first crewmate!")
               ],
               [
                 ...L("Zoro", "Hmph. Suit yourself. I'll be here if you change your mind."),
-                LV("zoro_recruit_no", "I'll be back, I promise!")
+                ...L("Luffy", "I'll be back, I promise!")
               ]
             );
           },
