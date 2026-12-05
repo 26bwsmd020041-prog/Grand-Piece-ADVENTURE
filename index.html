@@ -1539,7 +1539,14 @@
       mayor_real_ship: "luffy_mayor_real_ship.mp3",
       mayor_pirate_hunter: "luffy_mayor_pirate_hunter.mp3",
       higuma_bring_it_on: "luffy_higuma_bring_it_on.mp3",
-      seaking_ambush: "luffy_seaking_ambush.mp3"
+      seaking_ambush: "luffy_seaking_ambush.mp3",
+      // Shell Town
+      rika_find_swords: "luffy_rika_find_swords.mp3",
+      coby_marine_hopeful: "luffy_coby_marine_hopeful.mp3",
+      zoro_why_tied_up: "luffy_zoro_why_tied_up.mp3",
+      zoro_recruit_ask: "luffy_zoro_recruit_ask.mp3",
+      zoro_recruit_yes: "luffy_zoro_recruit_yes.mp3",
+      zoro_recruit_no: "luffy_zoro_recruit_no.mp3"
     };
 
     const voice = {
@@ -3207,7 +3214,7 @@
             return [
               ...L("Rika", "You're not with the Marines, are you? Good. Listen — Captain Morgan rules this town with an iron axe."),
               ...L("Rika", "His son Helmeppo stole three swords from the prisoner in the yard — the pirate hunter. They're hidden around town."),
-              ...L("Luffy", "He took a swordsman's swords? That's low. I'll find them!"),
+              LV("rika_find_swords", "He took a swordsman's swords? That's low. I'll find them!"),
               ...L("Rika", "Bring them back and Morgan will come for you himself. Be careful, stranger.")
             ];
           }
@@ -3226,7 +3233,7 @@
         { d: 1, shirt: 0xe8d8b0, pants: 0x555555, hair: 0xe9a3c9, hs: "short" },
         () => [
           ...L("Coby", "I-I'm Coby. I used to be a cabin boy for a pirate named Alvida. Now I'm just... hiding."),
-          ...L("Luffy", "Shishishi! A pirate and a Marine hopeful? Cool!"),
+          LV("coby_marine_hopeful", "Shishishi! A pirate and a Marine hopeful? Cool!"),
           ...L("Coby", "Don't underestimate Captain Morgan — nobody has ever beaten him! But the man tied up in the yard... Roronoa Zoro... people say he's a demon.")
         ]
       );
@@ -3256,19 +3263,19 @@
               "Zoro",
               [
                 ...L("Narrator", "Morgan's axe clatters to the ground. The Marines scatter. Rika and the townsfolk cheer."),
-                ...L("Luffy", "Hey, pirate hunter! Why did you let them tie you up like that?"),
+                LV("zoro_why_tied_up", "Hey, pirate hunter! Why did you let them tie you up like that?"),
                 ...L("Zoro", "A bet with Helmeppo. Survive a month and he'd free me... but you cut me loose and beat the captain. I owe you a debt, straw hat."),
-                ...L("Luffy", "Then pay it! Join my crew! I'm gonna be King of the Pirates!"),
+                LV("zoro_recruit_ask", "Then pay it! Join my crew! I'm gonna be King of the Pirates!"),
                 ...L("Zoro", "King of the Pirates? That's a bloody road. Fine — I'm going to be the world's greatest swordsman. If you get in my way, I'll cut you down.")
               ],
               "So, Luffy... do I sign on?",
               [
                 ...L("Zoro", "Then we're partners. Captain."),
-                ...L("Luffy", "Shishishi! Our first crewmate!")
+                LV("zoro_recruit_yes", "Shishishi! Our first crewmate!")
               ],
               [
                 ...L("Zoro", "Hmph. Suit yourself. I'll be here if you change your mind."),
-                ...L("Luffy", "I'll be back, I promise!")
+                LV("zoro_recruit_no", "I'll be back, I promise!")
               ]
             );
           },
