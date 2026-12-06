@@ -1534,12 +1534,15 @@
     //   ./assets/audio/luffy/East Blue Town/luffy_*.mp3   (East Blue Town + Sea King encounter)
     //   ./assets/audio/luffy/Shell Town/luffy_*.mp3       (Rika, Coby, Zoro, Morgan)
     //   ./assets/audio/luffy/Orange Town/luffy_*.mp3      (Boodle, Buggy, Nami)
+    //   ./assets/audio/zoro/zoro_*.mp3                    (Zoro dialogue + combat barks)
+    // A clip path starting with "./" is used as-is; anything else is relative to VOICE_DIR.
     // Add a new arc by creating another subfolder constant (e.g. VOICE_ORANGE = "Orange Town/")
     // and prefixing its clip filenames with it. Spaces in folder names are URL-encoded automatically.
     const VOICE_DIR = "./assets/audio/luffy/";
     const VOICE_TOWN = "East Blue Town/";
     const VOICE_SHELL = "Shell Town/";
     const VOICE_ORANGE = "Orange Town/";
+    const ZORO_DIR = "./assets/audio/zoro/";
     const VOICE_CLIPS = {
       intro_adventure_starts: VOICE_TOWN + "luffy_intro_adventure_starts.mp3",
       making_pirate_king: VOICE_TOWN + "luffy_making_pirate_king.mp3",
@@ -1572,7 +1575,22 @@
       nami_youre_a_thief: VOICE_ORANGE + "luffy_nami_youre_a_thief.mp3",
       nami_recruit_ask: VOICE_ORANGE + "luffy_nami_recruit_ask.mp3",
       nami_recruit_forced: VOICE_ORANGE + "luffy_nami_recruit_forced.mp3",
-      nami_recruit_yes: VOICE_ORANGE + "luffy_nami_recruit_yes.mp3"
+      nami_recruit_yes: VOICE_ORANGE + "luffy_nami_recruit_yes.mp3",
+
+      // Zoro (dialogue)
+      z_meet_tied_to_post: ZORO_DIR + "zoro_luffy_meet_tied_to_post.mp3",
+      z_bet_explanation: ZORO_DIR + "zoro_luffy_bet_explanation.mp3",
+      z_beat_morgan_first: ZORO_DIR + "zoro_luffy_beat_morgan_first.mp3",
+      z_owe_debt: ZORO_DIR + "zoro_luffy_owe_debt.mp3",
+      z_king_of_pirates: ZORO_DIR + "zoro_luffy_king_of_pirates.mp3",
+      z_accept_partners: ZORO_DIR + "zoro_luffy_accept_partners.mp3",
+      z_decline_partners: ZORO_DIR + "zoro_luffy_decline_partners.mp3",
+      z_lets_go: ZORO_DIR + "zoro_luffy_lets_go.mp3",
+
+      // Zoro (combat barks)
+      z_bark_hmph: ZORO_DIR + "zoro_bark_hmph.mp3",
+      z_bark_stay_behind_me: ZORO_DIR + "zoro_bark_stay_behind_me.mp3",
+      z_bark_too_slow: ZORO_DIR + "zoro_bark_too_slow.mp3"
     };
 
     // Every clip gets its own preloaded <audio> element, so playing a line is just
@@ -1584,7 +1602,7 @@
       primed: false,
 
       url(file) {
-        return encodeURI(VOICE_DIR + file);
+        return encodeURI(file.startsWith("./") ? file : VOICE_DIR + file);
       },
 
       load(key) {
@@ -2442,6 +2460,11 @@
       return { n: "Luffy", t: text, v: key };
     }
 
+    // A Zoro line with a voice clip. `key` must exist in VOICE_CLIPS.
+    function ZV(key, text) {
+      return { n: "Zoro", t: text, v: key };
+    }
+
     // ---------- Enemies ----------
     const ET = {
       dummy: { n: "Training Dummy", hp: 9999, dmg: 0, spd: 0, s: 1, sh: 0xc9a66b, pa: 0xc9a66b, hair: 0xc9a66b, skin: 0xc9a66b },
@@ -2526,14 +2549,23 @@
       Sanji: ["Leave it to me.", "Tch.", "For the ladies!"]
     };
 
+    // Optional voice clips for combat barks (same order as BK[name]).
+    const BK_VOICE = {
+      Zoro: ["z_bark_hmph", "z_bark_stay_behind_me", "z_bark_too_slow"]
+    };
+
     function bark(name) {
       if (barkT > 0) {
         return;
       }
       barkT = 7;
       const lines = BK[name];
+      const idx = Math.floor(rc() * lines.length);
       const el = $("bark");
-      el.textContent = `${name}: ${lines[Math.floor(rc() * lines.length)]}`;
+      el.textContent = `${name}: ${lines[idx]}`;
+      if (BK_VOICE[name] && BK_VOICE[name][idx] && !dlg.on) {
+        voice.play(BK_VOICE[name][idx]);
+      }
       el.style.opacity = 1;
       clearTimeout(bark.t);
       bark.t = setTimeout(() => {
@@ -3347,34 +3379,34 @@
           OF.zoro,
           () => {
             if (U.Zoro) {
-              return L("Zoro", "Let's go, Captain.");
+              return [ZV("z_lets_go", "Let's go, Captain.")];
             }
             if (s.step < 2) {
               return [
-                ...L("Zoro", "(tied to the post, eyes half-closed) Who are you? ...Never mind. Get lost, kid."),
+                ZV("z_meet_tied_to_post", "(tied to the post, eyes half-closed) Who are you? ...Never mind. Get lost, kid."),
                 LV("zoro_why_tied_up", "You're the pirate hunter? Hey, why did Morgan tie you up?"),
-                ...L("Zoro", "I made a bet. Hold out a month, and I walk. Don't interfere.")
+                ZV("z_bet_explanation", "I made a bet. Hold out a month, and I walk. Don't interfere.")
               ];
             }
             if (E.morgan.alive) {
-              return L("Zoro", "Beat that axe-handed fool first. Then we'll talk.");
+              return [ZV("z_beat_morgan_first", "Beat that axe-handed fool first. Then we'll talk.")];
             }
             return recruit(
               "Zoro",
               [
                 ...L("Narrator", "Morgan's axe clatters to the ground. The Marines scatter. Rika and the townsfolk cheer."),
                 LV("zoro_post_fight_question", "Hey, pirate hunter! Why did you let them tie you up like that?"),
-                ...L("Zoro", "A bet with Helmeppo. Survive a month and he'd free me... but you cut me loose and beat the captain. I owe you a debt, straw hat."),
+                ZV("z_owe_debt", "A bet with Helmeppo. Survive a month and he'd free me... but you cut me loose and beat the captain. I owe you a debt, straw hat."),
                 LV("zoro_recruit_ask", "Then pay it! Join my crew! I'm gonna be King of the Pirates!"),
-                ...L("Zoro", "King of the Pirates? That's a bloody road. Fine — I'm going to be the world's greatest swordsman. If you get in my way, I'll cut you down.")
+                ZV("z_king_of_pirates", "King of the Pirates? That's a bloody road. Fine — I'm going to be the world's greatest swordsman. If you get in my way, I'll cut you down.")
               ],
               "So, Luffy... do I sign on?",
               [
-                ...L("Zoro", "Then we're partners. Captain."),
+                ZV("z_accept_partners", "Then we're partners. Captain."),
                 LV("zoro_recruit_yes", "Shishishi! Our first crewmate!")
               ],
               [
-                ...L("Zoro", "Hmph. Suit yourself. I'll be here if you change your mind."),
+                ZV("z_decline_partners", "Hmph. Suit yourself. I'll be here if you change your mind."),
                 LV("zoro_recruit_no", "I'll be back, I promise!")
               ]
             );
