@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Grand Piece Adventure - Inspired by Eiichiro Oda's One Piece</title>
+  <link rel="icon" type="image/png" href="./assets/images/grand%20piece%20adventure%20logo.png">
+  <link rel="apple-touch-icon" href="./assets/images/grand%20piece%20adventure%20logo.png">
   <style>
     :root {
       --sl: env(safe-area-inset-left, 0px);
@@ -428,6 +430,22 @@
       z-index: 10;
     }
 
+    #title h1 {
+      margin: 0;
+      line-height: 0;
+    }
+
+    #title h1 img {
+      display: block;
+      width: min(560px, 88vw);
+      max-height: 38vh;
+      height: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+      pointer-events: none;
+      -webkit-user-drag: none;
+    }
+
     #title > :first-child {
       margin-top: auto;
     }
@@ -827,6 +845,11 @@
         margin: 4px 0;
       }
 
+      #title h1 img {
+        width: min(340px, 60vw);
+        max-height: 30vh;
+      }
+
       #title button {
         padding: 7px 14px;
         font-size: 15px;
@@ -953,7 +976,10 @@
   </div>
 
   <div id="title">
-    <h1>🏴‍☠️ Grand Piece Adventure</h1>
+    <h1>
+      <img src="./assets/images/grand%20piece%20adventure%20logo.png" alt="Grand Piece Adventure" draggable="false"
+           onerror="this.replaceWith(document.createTextNode('🏴‍☠️ Grand Piece Adventure'))">
+    </h1>
     <p>Luffy + up to 4 AI crewmates (Zoro, Nami, Usopp, Sanji)</p>
     <button onclick="start(5)">Start Adventure</button>
     <button id="bHelp2">? How to Play</button>
