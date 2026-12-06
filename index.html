@@ -304,6 +304,112 @@
       box-shadow: 0 0 12px #ffcc00;
     }
 
+    /* Developer password box (title screen) & developer panel */
+    #pwBox {
+      position: fixed;
+      left: calc(12px + var(--sl));
+      bottom: calc(12px + var(--sb));
+      z-index: 11;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      color: #c9d6e2;
+      text-shadow: 0 1px 3px #000000;
+    }
+
+    #pwIn {
+      width: 170px;
+      padding: 7px 10px;
+      font-size: 16px;
+      border-radius: 8px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      background: rgba(0, 0, 0, 0.5);
+      color: #ffffff;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+      touch-action: manipulation;
+    }
+
+    #pwIn:focus {
+      border-color: #ffcc00;
+    }
+
+    #pwIn.ok {
+      border-color: #5fe08a;
+    }
+
+    #pwState {
+      min-height: 15px;
+      color: #5fe08a;
+    }
+
+    #bDev {
+      background: #7bd88f;
+    }
+
+    #devp {
+      position: fixed;
+      right: calc(12px + var(--sr));
+      top: calc(72px + var(--st));
+      width: 270px;
+      max-width: calc(100vw - 24px);
+      max-height: calc(100% - 90px - var(--st) - var(--sb));
+      overflow-y: auto;
+      touch-action: pan-y;
+      background: rgba(12, 20, 34, 0.95);
+      border: 2px solid #7bd88f;
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: none;
+      z-index: 7;
+      font-size: 13px;
+    }
+
+    #devp h3 {
+      margin: 0 0 4px;
+      color: #7bd88f;
+      font-size: 15px;
+    }
+
+    #devp .dsec {
+      margin: 10px 0 4px;
+      color: #ffd54f;
+      font-weight: 800;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    #devp .dgrid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+
+    #devp button {
+      width: 100%;
+      max-width: none;
+      min-height: 34px;
+      font-size: 12px;
+      padding: 5px 6px;
+      margin: 0;
+    }
+
+    #devp #devQ button {
+      margin-bottom: 5px;
+    }
+
+    #devp button.dgold {
+      background: #ffcc00;
+    }
+
+    body.cine #devp {
+      opacity: 0;
+      pointer-events: none;
+    }
+
     /* Title Screen */
     #title {
       position: fixed;
@@ -761,10 +867,22 @@
     <button id="bMute" title="Sound">🔊</button>
     <button id="bFull" title="Fullscreen">⛶</button>
     <button id="bQ" title="Quests">📜</button>
+    <button id="bDev" style="display: none;">🛠 Dev</button>
     <button id="bCrew">☰ Crew [C]</button>
   </div>
 
   <div id="crewp"></div>
+
+  <div id="devp">
+    <h3>🛠 Developer Tools</h3>
+    <div class="dsec">Teleport</div>
+    <div class="dgrid" id="devTp"></div>
+    <div class="dsec">Add to crew</div>
+    <div class="dgrid" id="devCrew"></div>
+    <div class="dsec">Mark quests done</div>
+    <div id="devQ"></div>
+    <button id="devClose" style="margin-top: 6px;">Close</button>
+  </div>
 
   <div id="bars">
     <div id="bt"></div>
@@ -841,6 +959,12 @@
     <button id="bHelp2">? How to Play</button>
     <p id="rot">📱 Tip: rotate your device to landscape for the best view.</p>
     <p style="max-width: 440px; font-size: 13px;">Follow Luffy's journey across East Blue. Crewmates are AI-controlled and fight beside you.</p>
+  </div>
+
+  <div id="pwBox">
+    <label for="pwIn">Password</label>
+    <input id="pwIn" type="password" placeholder="Enter password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+    <div id="pwState"></div>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1535,6 +1659,7 @@
     //   ./assets/audio/luffy/Shell Town/luffy_*.mp3       (Rika, Coby, Zoro, Morgan)
     //   ./assets/audio/luffy/Orange Town/luffy_*.mp3      (Boodle, Buggy, Nami)
     //   ./assets/audio/zoro/zoro_*.mp3                    (Zoro dialogue + combat barks)
+    //   ./assets/audio/nami/nami_*.mp3                    (Nami dialogue + combat barks)
     // A clip path starting with "./" is used as-is; anything else is relative to VOICE_DIR.
     // Add a new arc by creating another subfolder constant (e.g. VOICE_ORANGE = "Orange Town/")
     // and prefixing its clip filenames with it. Spaces in folder names are URL-encoded automatically.
@@ -1543,6 +1668,7 @@
     const VOICE_SHELL = "Shell Town/";
     const VOICE_ORANGE = "Orange Town/";
     const ZORO_DIR = "./assets/audio/zoro/";
+    const NAMI_DIR = "./assets/audio/nami/";
     const VOICE_CLIPS = {
       intro_adventure_starts: VOICE_TOWN + "luffy_intro_adventure_starts.mp3",
       making_pirate_king: VOICE_TOWN + "luffy_making_pirate_king.mp3",
@@ -1590,7 +1716,24 @@
       // Zoro (combat barks)
       z_bark_hmph: ZORO_DIR + "zoro_bark_hmph.mp3",
       z_bark_stay_behind_me: ZORO_DIR + "zoro_bark_stay_behind_me.mp3",
-      z_bark_too_slow: ZORO_DIR + "zoro_bark_too_slow.mp3"
+      z_bark_too_slow: ZORO_DIR + "zoro_bark_too_slow.mp3",
+
+      // Nami (dialogue)
+      n_thief_intro: NAMI_DIR + "nami_luffy_thief_intro.mp3",
+      n_wants_buggys_map: NAMI_DIR + "nami_luffy_wants_buggys_map.mp3",
+      n_impressed_by_win: NAMI_DIR + "nami_luffy_impressed_by_win.mp3",
+      n_crazy_join_pirates: NAMI_DIR + "nami_luffy_navigator_crazy_join_pirates.mp3",
+      n_navigation_needed: NAMI_DIR + "nami_luffy_navigation_needed.mp3",
+      n_recruit_question: NAMI_DIR + "nami_luffy_recruit_question.mp3",
+      n_refuses_decided_for: NAMI_DIR + "nami_luffy_refuses_to_be_decided_for.mp3",
+      n_ask_properly: NAMI_DIR + "nami_luffy_ask_properly.mp3",
+      n_joins_crew: NAMI_DIR + "nami_luffy_joins_crew.mp3",
+      n_crew_idle: NAMI_DIR + "nami_luffy_crew_idle.mp3",
+
+      // Nami (combat barks)
+      n_bark_idiots: NAMI_DIR + "nami_bark_idiots.mp3",
+      n_bark_dont_get_hit: NAMI_DIR + "nami_bark_dont_get_hit.mp3",
+      n_bark_cost_you: NAMI_DIR + "nami_bark_thisll_cost_you.mp3"
     };
 
     // Every clip gets its own preloaded <audio> element, so playing a line is just
@@ -2465,6 +2608,11 @@
       return { n: "Zoro", t: text, v: key };
     }
 
+    // A Nami line with a voice clip (not NV: that name is the ocean vertex count). `key` must exist in VOICE_CLIPS.
+    function NAV(key, text) {
+      return { n: "Nami", t: text, v: key };
+    }
+
     // ---------- Enemies ----------
     const ET = {
       dummy: { n: "Training Dummy", hp: 9999, dmg: 0, spd: 0, s: 1, sh: 0xc9a66b, pa: 0xc9a66b, hair: 0xc9a66b, skin: 0xc9a66b },
@@ -2551,7 +2699,8 @@
 
     // Optional voice clips for combat barks (same order as BK[name]).
     const BK_VOICE = {
-      Zoro: ["z_bark_hmph", "z_bark_stay_behind_me", "z_bark_too_slow"]
+      Zoro: ["z_bark_hmph", "z_bark_stay_behind_me", "z_bark_too_slow"],
+      Nami: ["n_bark_idiots", "n_bark_dont_get_hit", "n_bark_cost_you"]
     };
 
     function bark(name) {
@@ -2755,14 +2904,15 @@
       const promptNode = {
         n: name,
         t: ask,
+        v: "n_recruit_question",
         c: [
           ["Join my crew!", () => [...yesLines, ...accept(name)]],
           [
             "Maybe later...",
             () => [
               LV("nami_recruit_forced", "No way! I already decided — you're our navigator, Nami! Shishishi!"),
-              ...L("Nami", "Hey! You can't just decide that for me! ...Although knowing you idiots, you'd sail straight into a whirlpool without me."),
-              ...L("Nami", "We need a navigator to leave Orange Town anyway. Ask me properly!"),
+              NAV("n_refuses_decided_for", "Hey! You can't just decide that for me! ...Although knowing you idiots, you'd sail straight into a whirlpool without me."),
+              NAV("n_ask_properly", "We need a navigator to leave Orange Town anyway. Ask me properly!"),
               promptNode
             ]
           ]
@@ -3531,26 +3681,26 @@
           OF.nami,
           () => {
             if (U.Nami) {
-              return L("Nami", "Navigation's my job, Captain. Don't spend my money!");
+              return [NAV("n_crew_idle", "Navigation's my job, Captain. Don't spend my money!")];
             }
             if (E.buggy.alive) {
               return [
-                ...L("Nami", "Don't look at me like that. I'm a thief — I only rob pirates, and Buggy's gang is first on my list."),
+                NAV("n_thief_intro", "Don't look at me like that. I'm a thief — I only rob pirates, and Buggy's gang is first on my list."),
                 LV("nami_youre_a_thief", "You're a thief? Cool!"),
-                ...L("Nami", "Idiot. Beat that clown and maybe I'll talk to you. I need his treasure map.")
+                NAV("n_wants_buggys_map", "Idiot. Beat that clown and maybe I'll talk to you. I need his treasure map.")
               ];
             }
             return recruitMandatoryNami(
               "Nami",
               [
-                ...L("Nami", "Wait... you actually beat Buggy? Hmph. I hate to admit it — you're strong, strawhat."),
+                NAV("n_impressed_by_win", "Wait... you actually beat Buggy? Hmph. I hate to admit it — you're strong, strawhat."),
                 LV("nami_recruit_ask", "Join my crew! You can be our navigator!"),
-                ...L("Nami", "A navigator? I've drawn maps since I was a kid. I'd have to be crazy to join pirates... but I want to chart every sea."),
-                ...L("Nami", "Without me, your Merry can't even leave the main trade route past Orange Town. With my charts you can sail anywhere in East Blue.")
+                NAV("n_crazy_join_pirates", "A navigator? I've drawn maps since I was a kid. I'd have to be crazy to join pirates... but I want to chart every sea."),
+                NAV("n_navigation_needed", "Without me, your Merry can't even leave the main trade route past Orange Town. With my charts you can sail anywhere in East Blue.")
               ],
               "So, Luffy — do I come aboard as your navigator?",
               [
-                ...L("Nami", "Fine. But only for the treasure! Now — Syrup Village and the Baratie are on my chart. Steer wherever you like."),
+                NAV("n_joins_crew", "Fine. But only for the treasure! Now — Syrup Village and the Baratie are on my chart. Steer wherever you like."),
                 LV("nami_recruit_yes", "Shishishi! Free sailing! Thanks, navigator!")
               ]
             );
@@ -4833,6 +4983,9 @@
     });
 
     function start(partySize) {
+      devMode = ($("pwIn").value || "").trim() === DEV_PASSWORD;
+      $("pwIn").value = "";
+      $("pwBox").style.display = "none";
       soundFX.unlock();
       soundFX.startWaveAmbience();
       soundFX.startMusic();
@@ -4860,6 +5013,9 @@
           lastYaw = camYaw;
           lastPitch = camPitch;
           showTut();
+          if (devMode) {
+            enableDev();
+          }
         }
       );
     }
@@ -5174,6 +5330,14 @@
     });
 
     addEventListener("keydown", e => {
+      // Typing in the password box must never trigger game controls.
+      if (e.target && e.target.tagName === "INPUT") {
+        if (e.key === "Enter") {
+          e.target.blur();
+        }
+        return;
+      }
+
       const k = e.key.length > 1 ? e.key : e.key.toLowerCase();
 
       if (helpOpen) {
@@ -5218,6 +5382,7 @@
           useSlot(+k);
         } else if (k === "Escape") {
           $("crewp").style.display = "none";
+          $("devp").style.display = "none";
         }
       }
 
@@ -5231,6 +5396,265 @@
       const k = e.key.length > 1 ? e.key : e.key.toLowerCase();
       keys[k] = 0;
     });
+
+    // ---------- Developer Tools (unlocked by the title-screen password) ----------
+    // Typing DEV_PASSWORD in the title-screen box before pressing Start unlocks a Dev
+    // button once the opening cutscene ends. This is a client-side convenience, not
+    // security: anyone who views the page source can read the password.
+    const DEV_PASSWORD = "matrixgame";
+    let devMode = false;
+    let devOn = false;
+    const devBtns = {};
+
+    const pwIn = $("pwIn");
+    pwIn.addEventListener("input", () => {
+      const ok = pwIn.value.trim() === DEV_PASSWORD;
+      pwIn.classList.toggle("ok", ok);
+      $("pwState").textContent = ok ? "✔ Dev mode will unlock after the intro" : "";
+    });
+
+    // Where to stand on each island after a teleport (offset from island centre).
+    const DEV_SPOTS = {
+      home: [0, 24],
+      shell: [0, 12],
+      orange: [0, 10],
+      syrup: [0, 16],
+      baratie: [0, 6]
+    };
+
+    // Nearest free walkable spot to (x, z): spirals outward if the exact point is blocked.
+    function devSafeSpot(x, z) {
+      if (ok(x, z, 0.6)) {
+        return { x, z };
+      }
+      for (let r = 1; r <= 12; r += 1) {
+        for (let k = 0; k < 12; k++) {
+          const a = (k / 12) * Math.PI * 2;
+          const px = x + Math.cos(a) * r;
+          const pz = z + Math.sin(a) * r;
+          if (ok(px, pz, 0.6)) {
+            return { x: px, z: pz };
+          }
+        }
+      }
+      return { x, z };
+    }
+
+    // Makes an island visible without the "new destination" fanfare.
+    function devShow(id) {
+      const island = IS[id];
+      if (!island.vis) {
+        island.vis = 1;
+        GR[id].visible = true;
+        calcShallow();
+      }
+    }
+
+    function devTeleport(id) {
+      const island = IS[id];
+      devShow(id);
+
+      // Clear any in-flight movement / sea fight state so the jump is clean.
+      resetSea();
+      gat.t = 0;
+      boarding = 0;
+      falling = 0;
+      fallV = 0;
+      pj = 0;
+      pvy = 0;
+      dashT = 0;
+      moveVx = 0;
+      moveVz = 0;
+      deckMode = 0;
+      prevDeck = 0;
+      wpDone = 0;
+      tut.lp = null;
+
+      land(island); // parks the Merry beside the island and puts everyone ashore
+      const spot = devSafeSpot(island.x + DEV_SPOTS[id][0], island.z + DEV_SPOTS[id][1]);
+      placeParty(spot.x, spot.z, 1, 0);
+      camRecent = 0;
+      msg(`🛠 Teleported to ${island.n}.`, 2500);
+    }
+
+    function devRecruit(name) {
+      if (U[name]) {
+        return;
+      }
+      accept(name); // same path as the story recruit (ending cutscene is intentionally skipped)
+      if (name === "Nami") {
+        // Free sailing needs the Zoro/Shell Town route flag as well as Nami herself.
+        P.Zoro = 1;
+        devShow("orange");
+      }
+      refreshQ();
+      devRefresh();
+    }
+
+    // Marks an enemy defeated without a fight (runs its normal onDie quest hook).
+    function devKill(e) {
+      if (!e || !e.alive) {
+        return;
+      }
+      e.hp = 0;
+      e.alive = false;
+      e.targetable = false;
+      if (e.onDie) {
+        e.onDie();
+      }
+    }
+
+    function devPicks(islandId) {
+      picks.forEach(k => {
+        if (k.isl === islandId && !k.done && !k.cat) {
+          k.done = 1;
+          k.mesh.visible = false;
+        }
+      });
+    }
+
+    const DEV_QUESTS = {
+      tutorial() {
+        if (!tut.done) {
+          finishTut();
+        }
+      },
+      town() {
+        if (!Q.del.baker) {
+          deliver("baker");
+        }
+        if (!Q.del.fish) {
+          deliver("fish");
+        }
+        picks.filter(k => k.cat && !k.done).forEach(k => k.act());
+        Q.gro = 2;
+        Q.ready = 1;
+        Q.boat = 1;
+        devShow("shell");
+      },
+      shell() {
+        devShow("shell");
+        devPicks("shell");
+        S.shell.sw = 3;
+        S.shell.step = 2;
+        devKill(E.morgan);
+        P.Zoro = 1;
+        devShow("orange");
+      },
+      orange() {
+        devShow("orange");
+        devPicks("orange");
+        S.orange.fr = 3;
+        S.orange.step = 2;
+        devKill(E.buggy);
+      },
+      syrup() {
+        devShow("syrup");
+        devPicks("syrup");
+        S.usopp.fw = 3;
+        S.usopp.step = 2;
+        devKill(E.kuro);
+      },
+      baratie() {
+        devShow("baratie");
+        S.sanji.del = { a: 1, b: 1, c: 1 };
+        S.sanji.n = 3;
+        S.sanji.step = 2;
+        devKill(E.krieg);
+      },
+      optional() {
+        P.higWoke = 1; // stops Higuma "waking up" after he has been marked defeated
+        devKill(E.hig);
+        devKill(sk);
+      }
+    };
+
+    function devComplete(key, label) {
+      DEV_QUESTS[key]();
+      refreshQ();
+      devRefresh();
+      msg(`🛠 Marked done: ${label}`, 3000);
+    }
+
+    function devRefresh() {
+      CREW.forEach(c => {
+        const b = devBtns[c.n];
+        if (b) {
+          b.textContent = U[c.n] ? `✔ ${c.n}` : `＋ ${c.n}`;
+          b.disabled = !!U[c.n];
+        }
+      });
+    }
+
+    function devButton(parent, label, fn, cls) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      if (cls) {
+        b.className = cls;
+      }
+      b.addEventListener("click", () => {
+        b.blur(); // keep Space / Enter from re-triggering the button during play
+        if (!devOn || dlg.on) {
+          return;
+        }
+        fn();
+      });
+      parent.appendChild(b);
+      return b;
+    }
+
+    // Build the panel once; it stays hidden until enableDev().
+    isl.forEach(island => {
+      devButton($("devTp"), island.n, () => devTeleport(island.id));
+    });
+    CREW.forEach(c => {
+      devBtns[c.n] = devButton($("devCrew"), `＋ ${c.n}`, () => devRecruit(c.n));
+    });
+    devButton($("devCrew"), "＋ Add ALL", () => {
+      CREW.forEach(c => devRecruit(c.n));
+      msg("🛠 Whole crew added.", 3000);
+    }, "dgold").style.gridColumn = "1 / span 2";
+
+    [
+      ["Skip tutorial", "tutorial"],
+      ["East Blue Town: groceries, cats & ship", "town"],
+      ["Shell Town: swords & Morgan", "shell"],
+      ["Orange Town: cages & Buggy", "orange"],
+      ["Syrup Village: fireworks & Kuro", "syrup"],
+      ["Baratie: dishes & Krieg", "baratie"],
+      ["Optional ★ bosses (Higuma, Sea King)", "optional"]
+    ].forEach(([label, key]) => {
+      devButton($("devQ"), label, () => devComplete(key, label));
+    });
+    devButton($("devQ"), "✅ Mark ALL required quests done", () => {
+      ["tutorial", "town", "shell", "orange", "syrup", "baratie"].forEach(key => DEV_QUESTS[key]());
+      refreshQ();
+      devRefresh();
+      msg("🛠 All required quests marked done. Add the crew with the buttons above.", 4000);
+    }, "dgold");
+
+    function toggleDevPanel(force) {
+      if (!devOn) {
+        return;
+      }
+      const panel = $("devp");
+      const show = force === undefined ? panel.style.display !== "block" : !!force;
+      panel.style.display = show ? "block" : "none";
+      devRefresh();
+    }
+
+    function enableDev() {
+      devOn = true;
+      $("bDev").style.display = "";
+      devRefresh();
+      msg("🛠 Developer tools unlocked — open them with the Dev button.", 6000);
+    }
+
+    $("bDev").addEventListener("click", () => {
+      $("bDev").blur();
+      toggleDevPanel();
+    });
+    $("devClose").addEventListener("click", () => toggleDevPanel(false));
 
     // ---------- AI, Enemy & Ship Update Loops ----------
     function updSea(e, dt) {
